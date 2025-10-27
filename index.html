@@ -1,0 +1,1099 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>بوت TRX | تطبيق مصغر</title>
+    <!-- تحميل Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 1. الإصلاح الرئيسي: تحميل Telegram Web App SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        /* خط "Inter" هو خط بديل جيد للعربية */
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            background-color: #1a1a2e; /* خلفية داكنة */
+            color: #e4e4f0; /* نص فاتح */
+            padding-bottom: 80px; /* ترك مساحة لشريط التنقل السفلي */
+        }
+        .card {
+            background-color: #27273f;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            border-radius: 16px;
+            border: 1px solid #3d3d5f;
+        }
+        .trx-accent {
+            color: #00bcd4; /* لون TRX الأساسي */
+        }
+        .btn-primary {
+            background-color: #00bcd4;
+            color: #1a1a2e;
+            font-weight: bold;
+            transition: background-color 0.3s, transform 0.2s, opacity 0.3s;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background-color: #00a0b2;
+            transform: translateY(-1px);
+        }
+        .btn-save {
+            background-color: #3b82f6;
+            color: white;
+            font-weight: bold;
+            transition: background-color 0.3s;
+        }
+        .btn-save:hover {
+            background-color: #2563eb;
+        }
+        /* تصميم شريط التنقل السفلي */
+        #nav-bar {
+            background-color: #27273f;
+            border-top: 1px solid #3d3d5f;
+            box-shadow: 0 -5px 15px rgba(0, 0, 0, 0.3);
+            z-index: 50;
+        }
+        .nav-item {
+            color: #a0aec0; /* لون الأيقونات غير النشطة */
+            transition: color 0.3s, transform 0.2s;
+        }
+        .nav-item.active {
+            color: #00bcd4; /* لون الأيقونات النشطة */
+            transform: translateY(-2px);
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- شاشة التحميل الأولية -->
+    <div id="loading-screen" class="fixed inset-0 flex flex-col items-center justify-center bg-[#1a1a2e] z-50 transition-opacity duration-300">
+        <div class="trx-accent text-3xl font-bold animate-pulse">جاري تشغيل البوت...</div>
+    </div>
+
+    <!-- محتوى التطبيق الرئيسي -->
+    <main id="app-content" class="flex-grow p-4 sm:p-6 space-y-6 hidden w-full max-w-xl mx-auto">
+
+        <!-- العنوان الرئيسي وبوابة المدير السرية -->
+        <header class="text-center pb-2 pt-2">
+            <h1 id="admin-gate-trigger" class="text-3xl font-extrabold trx-accent cursor-pointer select-none">لوحة تحكم TRX</h1>
+             <!-- حقل كلمة المرور السري (يظهر بعد النقر 5 مرات) -->
+            <div id="admin-password-container" class="mt-2 hidden">
+                <input type="password" id="admin-password" placeholder="كلمة مرور المدير..."
+                       class="w-full max-w-xs p-2 text-sm bg-gray-700 border border-gray-600 rounded-lg text-center"
+                       onkeyup="if(event.key === 'Enter') checkAdminPassword()">
+                <button onclick="checkAdminPassword()" class="mt-1 p-2 text-xs bg-green-600 text-white rounded-lg hover:bg-green-700">دخول</button>
+            </div>
+        </header>
+
+        <!-- 1. قسم الإحصائيات (الإحصائيات) - Tab: stats -->
+        <div id="stats" class="tab-content space-y-4">
+            <h2 class="text-2xl font-bold mb-4">إحصائيات الحساب</h2>
+            
+            <div class="card p-5">
+                <p class="text-gray-400 text-sm mb-2">رصيدي الحالي</p>
+                
+                <div class="flex items-end justify-between">
+                    <span class="text-5xl font-extrabold" id="currentBalance">0.00</span>
+                    <span class="text-2xl font-bold trx-accent mt-1">TRX</span>
+                </div>
+                
+                <div class="mt-5 pt-4 border-t border-gray-600 grid grid-cols-2 gap-4 text-center">
+                    <div>
+                        <p class="text-gray-400 text-sm">إجمالي الإحالات</p>
+                        <p class="text-3xl font-bold text-green-400" id="totalReferrals">0</p>
+                    </div>
+                    <div>
+                        <p class="text-gray-400 text-sm">ربح الإحالة</p>
+                        <p class="text-xl font-bold" id="referralRewardDisplay"></p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card p-4 text-center text-sm text-gray-400">
+                <p>
+                    لتحديث الرصيد، يرجى الانتظار حتى يتم تحديث البيانات من البوت.
+                </p>
+            </div>
+        </div>
+
+        <!-- 2. قسم دعوة الأصدقاء - Tab: invite -->
+        <div id="invite" class="tab-content hidden space-y-4">
+            <h2 class="text-2xl font-bold mb-4">دعوة الأصدقاء</h2>
+            <div class="card p-5">
+                <p class="text-gray-400 mb-4 text-sm" id="inviteDescription">
+                    
+                </p>
+
+                <label for="referralLink" class="block text-sm font-medium mb-2">رابط الدعوة الخاص بك:</label>
+                <div class="flex space-x-2 space-x-reverse">
+                    <input
+                        type="text"
+                        id="referralLink"
+                        value="جاري إنشاء الرابط..."
+                        readonly
+                        class="flex-grow p-3 bg-gray-700 text-sm border border-gray-600 rounded-lg focus:ring-2 focus:ring-[#00bcd4] focus:border-transparent transition text-left font-mono"
+                        dir="ltr"
+                    >
+                    <button
+                        onclick="copyReferralLink()"
+                        class="btn-primary flex-shrink-0 p-3 rounded-lg text-sm shadow-md hover:scale-[1.02]"
+                    >
+                        نسخ الرابط
+                    </button>
+                </div>
+            </div>
+            
+             <div class="card p-4 text-center bg-gray-700/50">
+                <p class="text-sm">
+                    معرف المستخدم (للمشاركة): 
+                    <span id="userIdDisplay" class="font-mono text-gray-200 break-all text-xs lg:text-sm">... جاري التحميل ...</span>
+                </p>
+            </div>
+        </div>
+
+        <!-- 3. قسم إكمال المهام - Tab: tasks -->
+        <div id="tasks" class="tab-content hidden space-y-4">
+            <h2 class="text-2xl font-bold mb-4">المهام المتاحة</h2>
+            
+            <div id="tasks-list" class="card p-0 divide-y divide-gray-600">
+                <!-- يتم تحميل المهام هنا من Firestore -->
+                <p class="p-5 text-gray-400 text-center">جاري تحميل المهام...</p>
+            </div>
+        </div>
+        
+        <!-- 4. سجل النشاطات - Tab: history -->
+        <div id="history" class="tab-content hidden space-y-4">
+            <h2 class="text-2xl font-bold mb-4">سجل النشاطات</h2>
+            <div class="card p-0 divide-y divide-gray-700">
+                <div class="p-4 bg-gray-700/50 flex justify-between text-sm font-semibold">
+                    <span>المعاملة</span>
+                    <span class="text-left">الرصيد</span>
+                </div>
+                <div id="activity-log-list">
+                    <!-- يتم تحميل سجل النشاطات هنا -->
+                     <p class="p-5 text-gray-400 text-center">جاري تحميل السجل...</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 5. قسم سحب الأرباح - Tab: withdraw -->
+        <div id="withdraw" class="tab-content hidden space-y-6">
+             <h2 class="text-2xl font-bold mb-4">سحب الأرباح</h2>
+
+            <div class="card p-5 space-y-4">
+                <p class="text-xl font-semibold mb-3">رصيدك الحالي: <span class="trx-accent" id="withdrawalBalance">0.00 TRX</span></p>
+                
+                 <!-- حقل إدخال لعنوان المحفظة -->
+                <label for="walletAddress" class="block text-sm font-medium mb-2">عنوان محفظة TRX:</label>
+                <input
+                    type="text"
+                    id="walletAddress"
+                    placeholder="أدخل عنوان محفظة TRX الخاص بك..."
+                    class="w-full p-3 bg-gray-700 text-sm border border-gray-600 rounded-lg text-left font-mono focus:ring-2 focus:ring-[#00bcd4] focus:border-transparent transition"
+                    dir="ltr"
+                >
+                
+                <!-- زر طلب السحب -->
+                <button
+                    onclick="simulateWithdrawal()"
+                    class="btn-primary w-full p-4 mt-6 text-lg rounded-xl shadow-lg shadow-[#00bcd4]/30 transform hover:scale-[1.01]"
+                >
+                    إرسال طلب السحب
+                </button>
+            </div>
+            
+             <!-- قسم حالة طلبات السحب -->
+            <div class="space-y-4">
+                <div id="user-withdrawal-status" class="card p-0 divide-y divide-gray-700 max-h-64 overflow-y-auto">
+                     <p class="p-4 text-gray-400 text-center">جاري تحميل الطلبات...</p>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 6. لوحة المدير (Admin Panel) - Tab: admin -->
+        <div id="admin" class="tab-content hidden space-y-6">
+            <h2 class="text-3xl font-bold text-red-400 mb-4">لوحة المدير</h2>
+
+            <!-- قسم 1: طلبات السحب المعلقة -->
+            <div class="space-y-4">
+                <h3 class="text-xl font-semibold border-b border-gray-600 pb-2">1. طلبات السحب المعلقة</h3>
+                <div id="withdrawal-requests-list" class="card p-0 divide-y divide-gray-700 max-h-96 overflow-y-auto">
+                     <p class="p-4 text-gray-400 text-center">جاري تحميل الطلبات...</p>
+                </div>
+            </div>
+
+            <!-- قسم 2: إضافة مهام جديدة -->
+             <div class="space-y-4 pt-4 border-t border-gray-700">
+                <h3 class="text-xl font-semibold border-b border-gray-600 pb-2">2. إضافة مهمة جديدة</h3>
+                <div class="card p-5 space-y-3">
+                    <input type="text" id="task-title" placeholder="عنوان المهمة (مثال: اشترك في القناة)" class="w-full p-2 bg-gray-700 border border-gray-600 rounded-lg">
+                    <input type="number" id="task-reward" placeholder="مكافأة TRX (مثال: 5.00)" class="w-full p-2 bg-gray-700 border border-gray-600 rounded-lg text-left" dir="ltr">
+                    <input type="url" id="task-link" placeholder="رابط المهمة (مثال: https://t.me/channel)" class="w-full p-2 bg-gray-700 border border-gray-600 rounded-lg text-left" dir="ltr">
+                    <button onclick="addTask()" class="btn-primary w-full p-3 rounded-lg text-lg">إضافة المهمة</button>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- شريط التنقل السفلي الثابت -->
+    <nav id="nav-bar" class="fixed bottom-0 left-0 right-0 h-16 flex justify-around items-center">
+        <!-- 1. الإحصائيات -->
+        <button id="nav-stats" onclick="switchTab('stats')" class="nav-item active flex flex-col items-center p-2 text-xs w-1/5">
+            <!-- أيقونة BarChart3 -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+            <span class="mt-1">إحصائيات</span>
+        </button>
+
+        <!-- 2. دعوة الأصدقاء -->
+        <button id="nav-invite" onclick="switchTab('invite')" class="nav-item flex flex-col items-center p-2 text-xs w-1/5">
+            <!-- أيقونة Share2 (مشاركة) -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>
+            <span class="mt-1">دعوة الأصدقاء</span>
+        </button>
+
+        <!-- 3. إكمال المهام -->
+        <button id="nav-tasks" onclick="switchTab('tasks')" class="nav-item flex flex-col items-center p-2 text-xs w-1/5">
+            <!-- أيقونة ListTodo (قائمة مهام) -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="10" width="18" height="12" rx="2"/><path d="M7 10V7a5 5 0 0 1 10 0v3"/><line x1="12" y1="17" x2="12" y2="17"/></svg>
+            <span class="mt-1">المهام</span>
+        </button>
+        
+        <!-- 4. سجل النشاطات -->
+        <button id="nav-history" onclick="switchTab('history')" class="nav-item flex flex-col items-center p-2 text-xs w-1/5">
+            <!-- أيقونة Clock (السجل) -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span class="mt-1">السجل</span>
+        </button>
+
+        <!-- 5. سحب الأرباح - يستخدم دالة handleWithdrawClick -->
+        <button id="nav-withdraw" onclick="handleWithdrawClick()" class="nav-item flex flex-col items-center p-2 text-xs w-1/5">
+            <!-- أيقونة Wallet (محفظة) -->
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12V8H6a2 2 0 0 1-2-2c0-1.1.9-2 2-2h12.5a.5.5 0 0 0 .5-.5V3a.5.5 0 0 0-.5-.5H6a4 4 0 0 0-4 4v10a4 4 0 0 0 4 4h14v-4z"/><path d="M12 16h8"/></svg>
+            <span class="mt-1" id="withdraw-nav-text">السحب</span>
+        </button>
+    </nav>
+
+    <!-- رسالة التأكيد المخصصة (Alert Custom UI) -->
+    <div id="messageBox" class="fixed inset-x-0 bottom-20 mx-auto w-11/12 max-w-sm p-4 rounded-lg text-center opacity-0 transition-opacity duration-500 pointer-events-none" role="alert">
+        <!-- المحتوى يتم إدخاله بواسطة JavaScript -->
+    </div>
+
+    <script type="module">
+        // استيراد مكتبات Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, getDoc, serverTimestamp, setLogLevel, collection, addDoc, query, updateDoc, arrayUnion, where, increment, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // متغيرات Firebase والحالة العامة
+        let db;
+        let auth;
+        let userId = '';
+        let appId = 'default-app-id'; 
+        let isUserAdmin = false;
+        
+        // الحالة المحلية لبيانات المستخدم والمهام
+        let userData = { balance: 0.00, referrals_count: 0, wallet_address: "", claimed_tasks: [], referred_by: null };
+        let publicTasks = []; 
+        
+        // === الثوابت الاقتصادية والأمنية ===
+        const ADMIN_PASSWORD = 'aemn123aemn';
+        const REFERRAL_REWARD = 0.10; 
+        const SIGNUP_BONUS = 0.00; 
+        const WITHDRAWAL_FEE = 1.00; 
+        const MINIMUM_WITHDRAWAL = 10.00; 
+        const TIMER_DURATION_SECONDS = 10; 
+        
+        const TRX_ADDRESS_REGEX = /^T[a-zA-Z0-9]{33}$/; 
+        const TELEGRAM_BOT_USERNAME = '@FREE1TRXBOT';
+        const REFERRAL_LINK_BASE = `https://t.me/${TELEGRAM_BOT_USERNAME.substring(1)}?start=`;
+
+
+        // === الحالة الجديدة لتتبع التوقيت ===
+        let taskTimers = {}; 
+
+        // ===============================================
+        // الدوال المساعدة الأساسية
+        // ===============================================
+        
+        /** دالة لاستخراج ID الإحالة من شريط العنوان (للتشغيل خارج تيليجرام) */
+        function getReferralIdFromUrl() {
+            try {
+                const urlParams = new URLSearchParams(window.location.search);
+                const startParam = urlParams.get('start');
+                
+                // Telegram usually passes the start param directly
+                return startParam; 
+            } catch (e) {
+                console.warn("Could not parse URL parameters:", e);
+            }
+            return null;
+        }
+
+        /** دالة تبديل الأقسام وتحديث شريط التنقل */
+        window.switchTab = function(tabId) {
+            document.querySelectorAll('.tab-content').forEach(content => {
+                content.classList.add('hidden');
+            });
+
+            document.querySelectorAll('.nav-item').forEach(item => {
+                item.classList.remove('active');
+            });
+
+            const activeTab = document.getElementById(tabId);
+            if (activeTab) {
+                activeTab.classList.remove('hidden');
+            }
+
+            const activeNavItem = document.getElementById(`nav-${tabId}`);
+            if (activeNavItem) {
+                activeNavItem.classList.add('active');
+            }
+        }
+        
+        /** دالة للتحكم في النقر على زر السحب/المدير. */
+        window.handleWithdrawClick = function() {
+            if (isUserAdmin) {
+                switchTab('admin');
+            } else {
+                switchTab('withdraw');
+            }
+        }
+
+        /** دالة لعرض رسائل التأكيد (بديل لـ alert) */
+        window.showMessage = function(message, type = 'success') {
+            const messageBox = document.getElementById('messageBox');
+            messageBox.textContent = message;
+
+            let baseClasses = 'fixed inset-x-0 bottom-20 mx-auto w-11/12 max-w-sm p-4 rounded-lg text-white shadow-xl opacity-100 transition-opacity duration-500 pointer-events-auto';
+            
+            // إزالة جميع فئات اللون قبل إضافة الفئة الجديدة
+            messageBox.className = messageBox.className.replace(/\b(bg-green-500|bg-red-500|bg-blue-500)\b/g, '');
+
+            if (type === 'success') {
+                messageBox.className = `${baseClasses} bg-green-500`;
+            } else if (type === 'error') {
+                messageBox.className = `${baseClasses} bg-red-500`;
+            } else { // info / default
+                messageBox.className = `${baseClasses} bg-blue-500`;
+            }
+
+            // إخفاء الرسالة بعد 3 ثوانٍ
+            setTimeout(() => {
+                messageBox.classList.remove('opacity-100');
+                messageBox.classList.add('opacity-0');
+                messageBox.classList.remove('pointer-events-auto');
+                messageBox.classList.add('pointer-events-none');
+            }, 3000);
+        }
+
+        /** دالة نسخ رابط الإحالة */
+        window.copyReferralLink = function() {
+            const copyText = document.getElementById("referralLink");
+            
+            copyText.select();
+            copyText.setSelectionRange(0, 99999); 
+
+            try {
+                const successful = document.execCommand('copy');
+                if (successful) {
+                    showMessage('تم نسخ رابط الدعوة بنجاح!', 'success');
+                } else {
+                    showMessage('فشل النسخ، يرجى النسخ يدوياً.', 'error');
+                }
+            } catch (err) {
+                console.error('Copy failed:', err);
+                showMessage('فشل النسخ، يرجى النسخ يدوياً.', 'error');
+            }
+        }
+        
+        // ===============================================
+        // تهيئة Firebase والتوثيق
+        // ===============================================
+        
+        // مسارات Firestore
+        const USER_DATA_DOC_PATH = (uid) => 'artifacts/' + appId + '/users/' + uid + '/user_data/profile';
+        const ACTIVITY_LOG_COLLECTION = (uid) => 'artifacts/' + appId + '/users/' + uid + '/activity_log';
+        const WITHDRAWAL_REQUESTS_COLLECTION = () => 'artifacts/' + appId + '/public/data/withdrawal_requests';
+        const TASKS_COLLECTION = () => 'artifacts/' + appId + '/public/data/tasks';
+
+        /** دالة التهيئة الرئيسية للتطبيق والتوثيق */
+        async function initializeAppAndAuth() {
+            // تهيئة الإعدادات العالمية
+            try {
+                appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+                const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+                setLogLevel('Debug');
+            } catch (e) {
+                console.error("Firebase Initialization Error:", e);
+                document.getElementById('loading-screen').innerHTML = '<div class="text-red-500 text-2xl">خطأ في تهيئة Firebase.</div><p class="text-sm text-gray-400 mt-2">يرجى مراجعة Console لمعرفة التفاصيل.</p>';
+                return; 
+            }
+            
+            // التوثيق باستخدام الرمز المخصص أو كمستخدم مجهول
+            try {
+                if (typeof __initial_auth_token !== 'undefined') { 
+                    await signInWithCustomToken(auth, __initial_auth_token); 
+                } else { 
+                    await signInAnonymously(auth); 
+                }
+            } catch(e) {
+                console.error("Authentication Error:", e);
+                await signInAnonymously(auth); // محاولة التوثيق كمجهول كحل بديل
+            }
+
+            onAuthStateChanged(auth, async (user) => {
+                if (user) {
+                    userId = user.uid;
+                    document.getElementById('userIdDisplay').textContent = userId;
+                    
+                    // 2. معالجة رابط الإحالة من 'start' باراميتر
+                    let referredById = null;
+                    
+                    // التحقق أولاً من بيئة Telegram Mini App
+                    if (window.Telegram && Telegram.WebApp.initDataUnsafe && Telegram.WebApp.initDataUnsafe.start_param) {
+                         // Mini App: get start parameter
+                         referredById = Telegram.WebApp.initDataUnsafe.start_param;
+                    } else {
+                        // Check URL query parameter (for non-Telegram environments)
+                        referredById = getReferralIdFromUrl();
+                    }
+
+                    await setupInitialUserData(referredById);
+
+                    // بدأ مستمعي Firestore
+                    startUserDataListener();
+                    startTasksListener();
+                    startActivityLogListener();
+                    startWithdrawalRequestsListener(); 
+                    
+                    // إخفاء شاشة التحميل وإظهار المحتوى
+                    document.getElementById('loading-screen').classList.add('opacity-0');
+                    setTimeout(() => {
+                        document.getElementById('loading-screen').classList.add('hidden');
+                        document.getElementById('app-content').classList.remove('hidden');
+                    }, 300);
+                } else {
+                    console.log("User is signed out or auth state pending.");
+                }
+            });
+        }
+        
+        /** إنشاء مستند المستخدم الأولي إذا لم يكن موجودًا */
+        async function setupInitialUserData(referredById) {
+            const userDocRef = doc(db, USER_DATA_DOC_PATH(userId));
+            const userDoc = await getDoc(userDocRef);
+            
+            if (!userDoc.exists()) {
+                console.log("Creating new user profile.");
+                
+                let referralToSet = null;
+                // تحقق إذا كان referredById موجودًا ومختلفًا عن معرف المستخدم الحالي
+                if (referredById && referredById !== userId) {
+                    referralToSet = referredById;
+                    console.log(`User referred by: ${referralToSet}`);
+                }
+                
+                const initialData = {
+                    balance: SIGNUP_BONUS, // 0.00
+                    referrals_count: 0,
+                    wallet_address: '',
+                    is_admin: false,
+                    referred_by: referralToSet,
+                    claimed_tasks: [],
+                    created_at: serverTimestamp()
+                };
+                
+                await setDoc(userDocRef, initialData);
+
+                // إذا كان هناك مُحيل، قم بزيادة عداد إحالاته ومنحه مكافأة
+                if (referralToSet) {
+                    await awardReferrerBonus(referralToSet, userId);
+                }
+                
+                // إضافة سجل نشاط لمكافأة التسجيل
+                if (SIGNUP_BONUS > 0) {
+                     await addActivityLog({
+                        type: 'signup_bonus',
+                        amount: SIGNUP_BONUS,
+                        description: `مكافأة التسجيل (${SIGNUP_BONUS.toFixed(2)} TRX)`,
+                        timestamp: serverTimestamp()
+                    });
+                }
+            } else {
+                // تحديث isUserAdmin من بيانات Firestore
+                isUserAdmin = userDoc.data().is_admin === true;
+                if (isUserAdmin) {
+                    document.getElementById('withdraw-nav-text').textContent = 'المدير';
+                }
+            }
+        }
+        
+        // ===============================================
+        // Firebase Listeners (Real-time data)
+        // ===============================================
+        
+        /** مستمع لبيانات المستخدم (الرصيد، الإحالات، إلخ) */
+        function startUserDataListener() {
+            const userDocRef = doc(db, USER_DATA_DOC_PATH(userId));
+            onSnapshot(userDocRef, (doc) => {
+                if (doc.exists()) {
+                    userData = doc.data();
+                    updateStatsUI();
+                    
+                    // تحديث حالة المدير ومنطق التنقل
+                    const newIsAdmin = userData.is_admin === true;
+                    if (newIsAdmin !== isUserAdmin) {
+                         isUserAdmin = newIsAdmin;
+                         document.getElementById('withdraw-nav-text').textContent = isUserAdmin ? 'المدير' : 'السحب';
+                         if (!isUserAdmin && document.getElementById('admin').classList.contains('active')) {
+                            switchTab('stats'); // إرجاع غير المدير إلى صفحة الإحصائيات
+                         }
+                    }
+
+                } else {
+                    console.error("User data document does not exist!");
+                }
+            });
+        }
+        
+        /** مستمع للمهام العامة */
+        function startTasksListener() {
+            const q = query(collection(db, TASKS_COLLECTION()));
+            onSnapshot(q, (querySnapshot) => {
+                publicTasks = [];
+                querySnapshot.forEach((doc) => {
+                    publicTasks.push({ id: doc.id, ...doc.data() });
+                });
+                renderTasks();
+            }, (error) => {
+                console.error("Error listening to tasks:", error);
+            });
+        }
+        
+        /** مستمع لسجل النشاطات */
+        function startActivityLogListener() {
+            // فرز حسب وقت الإنشاء (الأحدث أولاً)
+            const q = query(collection(db, ACTIVITY_LOG_COLLECTION(userId)), orderBy("timestamp", "desc"));
+            onSnapshot(q, (querySnapshot) => {
+                const logList = document.getElementById('activity-log-list');
+                logList.innerHTML = '';
+                
+                if (querySnapshot.empty) {
+                    logList.innerHTML = '<p class="p-5 text-gray-400 text-center">لا يوجد سجل نشاط حتى الآن.</p>';
+                    return;
+                }
+                
+                querySnapshot.forEach((doc) => {
+                    const activity = doc.data();
+                    const date = activity.timestamp ? new Date(activity.timestamp.toDate()).toLocaleDateString('ar-EG') : 'الآن';
+                    const sign = activity.amount >= 0 ? '+' : '';
+                    const colorClass = activity.amount >= 0 ? 'text-green-400' : 'text-red-400';
+                    
+                    logList.innerHTML += `
+                        <div class="p-4 flex justify-between items-center hover:bg-gray-700 transition">
+                            <div class="flex flex-col">
+                                <span class="text-sm">${activity.description}</span>
+                                <span class="text-xs text-gray-500 mt-1">${date}</span>
+                            </div>
+                            <span class="font-mono text-base ${colorClass}" dir="ltr">
+                                ${sign}${activity.amount.toFixed(2)} TRX
+                            </span>
+                        </div>
+                    `;
+                });
+            }, (error) => {
+                 console.error("Error listening to activity log:", error);
+            });
+        }
+        
+        /** مستمع لطلبات السحب المعلقة (للمدير) وطلبات المستخدم الخاصة */
+        function startWithdrawalRequestsListener() {
+            const requestsColRef = collection(db, WITHDRAWAL_REQUESTS_COLLECTION());
+            
+            // 1. مستمع لطلبات المستخدم الخاصة
+            const userRequestsQuery = query(requestsColRef, where("userId", "==", userId), orderBy("timestamp", "desc"));
+            onSnapshot(userRequestsQuery, (snapshot) => {
+                const list = document.getElementById('user-withdrawal-status');
+                list.innerHTML = '';
+                
+                if (snapshot.empty) {
+                    list.innerHTML = '<p class="p-4 text-gray-400 text-center">لم تقم بإرسال أي طلبات سحب بعد.</p>';
+                    return;
+                }
+                
+                snapshot.forEach(doc => {
+                    const req = doc.data();
+                    list.innerHTML += renderWithdrawalRequestItem(doc.id, req, false); // false for non-admin view
+                });
+            }, (error) => {
+                console.error("Error listening to user withdrawal requests:", error);
+            });
+
+            // 2. مستمع لجميع الطلبات المعلقة (فقط إذا كان المستخدم مديرًا)
+            // نستخدم هذا لتمكين وظيفة لوحة المدير فقط
+            const allPendingRequestsQuery = query(requestsColRef, where("status", "==", "Pending"), orderBy("timestamp", "asc"));
+            onSnapshot(allPendingRequestsQuery, (snapshot) => {
+                const adminList = document.getElementById('withdrawal-requests-list');
+                adminList.innerHTML = '';
+                
+                if (snapshot.empty) {
+                    adminList.innerHTML = '<p class="p-4 text-gray-400 text-center">لا توجد طلبات سحب معلقة.</p>';
+                    return;
+                }
+                
+                snapshot.forEach(doc => {
+                     const req = doc.data();
+                     adminList.innerHTML += renderWithdrawalRequestItem(doc.id, req, true); // true for admin view
+                });
+            }, (error) => {
+                console.error("Error listening to all pending withdrawal requests:", error);
+            });
+        }
+
+
+        // ===============================================
+        // دوال تحديث الواجهة والمنطق
+        // ===============================================
+        
+        /** تحديث واجهة الإحصائيات */
+        function updateStatsUI() {
+            document.getElementById('currentBalance').textContent = userData.balance.toFixed(2);
+            document.getElementById('withdrawalBalance').textContent = userData.balance.toFixed(2) + ' TRX';
+            document.getElementById('totalReferrals').textContent = userData.referrals_count;
+            document.getElementById('referralRewardDisplay').textContent = `${REFERRAL_REWARD.toFixed(2)} TRX`;
+            document.getElementById('inviteDescription').innerHTML = `
+                قم بدعوة الأصدقاء واحصل على 
+                <span class="trx-accent font-semibold">${REFERRAL_REWARD.toFixed(2)} TRX</span> 
+                مقابل كل شخص ينضم إلينا عبر الرابط.
+            `;
+            
+            // تحديث رابط الإحالة
+            const referralLink = `${REFERRAL_LINK_BASE}${userId}`;
+            document.getElementById('referralLink').value = referralLink;
+            
+            // تحديث حقل عنوان المحفظة إذا كان مخزناً
+            const walletInput = document.getElementById('walletAddress');
+            if (userData.wallet_address && walletInput.value === '') {
+                walletInput.value = userData.wallet_address;
+            }
+        }
+        
+        /** عرض قائمة المهام */
+        function renderTasks() {
+            const list = document.getElementById('tasks-list');
+            list.innerHTML = '';
+            
+            if (publicTasks.length === 0) {
+                list.innerHTML = '<p class="p-5 text-gray-400 text-center">لا توجد مهام متاحة حالياً.</p>';
+                return;
+            }
+            
+            publicTasks.forEach(task => {
+                const isClaimed = userData.claimed_tasks.includes(task.id);
+                const timerRunning = taskTimers[task.id] && taskTimers[task.id].remaining > 0;
+                
+                let buttonHtml;
+                if (isClaimed) {
+                    buttonHtml = `<button disabled class="btn-primary p-2 text-sm opacity-50 cursor-not-allowed">تمت المهمة</button>`;
+                } else if (timerRunning) {
+                    const remaining = taskTimers[task.id].remaining;
+                    buttonHtml = `<button id="timer-${task.id}" disabled class="btn-primary p-2 text-sm opacity-70 cursor-not-allowed">انتظر ${remaining} ثانية</button>`;
+                } else {
+                    buttonHtml = `
+                        <button onclick="startTaskClaim('${task.id}', '${task.link}')" class="btn-primary p-2 text-sm hover:scale-[1.05]">
+                            بدء المهمة
+                        </button>
+                    `;
+                }
+
+                list.innerHTML += `
+                    <div class="flex items-center justify-between p-4 hover:bg-gray-800 transition">
+                        <div>
+                            <p class="font-semibold">${task.title}</p>
+                            <p class="text-xs trx-accent mt-1">${task.reward.toFixed(2)} TRX</p>
+                        </div>
+                        ${buttonHtml}
+                    </div>
+                `;
+                
+                // بدء/تحديث المؤقت
+                if (timerRunning) {
+                    startTimer(task.id, taskTimers[task.id].remaining);
+                }
+            });
+        }
+
+        /** دالة البدء بالمهمة (تفتح الرابط وتبدأ المؤقت) */
+        window.startTaskClaim = function(taskId, taskLink) {
+            // فتح الرابط في نافذة جديدة
+             window.open(taskLink, '_blank');
+             
+            // حفظ حالة المؤقت محليًا
+            taskTimers[taskId] = { remaining: TIMER_DURATION_SECONDS };
+            
+            // تحديث الواجهة وبدء العد التنازلي
+            renderTasks();
+            startTimer(taskId, TIMER_DURATION_SECONDS);
+        }
+
+        /** دالة إدارة المؤقت (العد التنازلي) */
+        function startTimer(taskId, initialTime) {
+            let remainingTime = initialTime;
+            const timerButton = document.getElementById(`timer-${taskId}`);
+
+            if (timerButton) {
+                // دالة العد التنازلي الفعلية
+                const interval = setInterval(() => {
+                    remainingTime--;
+                    taskTimers[taskId].remaining = remainingTime;
+                    
+                    if (remainingTime > 0) {
+                        timerButton.textContent = `انتظر ${remainingTime} ثانية`;
+                    } else {
+                        clearInterval(interval);
+                        delete taskTimers[taskId];
+                        // تمكين زر إكمال المهمة
+                        timerButton.textContent = 'إكمال المهمة';
+                        timerButton.disabled = false;
+                        timerButton.classList.remove('opacity-70', 'cursor-not-allowed');
+                        timerButton.onclick = () => claimTask(taskId);
+                    }
+                }, 1000);
+            }
+        }
+        
+        /** دالة المطالبة بالمهمة بعد انتهاء المؤقت */
+        window.claimTask = async function(taskId) {
+            const task = publicTasks.find(t => t.id === taskId);
+            
+            if (!task) {
+                showMessage('خطأ: المهمة غير موجودة.', 'error');
+                return;
+            }
+            
+            // تحقق نهائي قبل المطالبة
+            if (userData.claimed_tasks.includes(taskId)) {
+                showMessage('لقد أكملت هذه المهمة سابقًا.', 'error');
+                renderTasks();
+                return;
+            }
+
+            try {
+                // تحديث بيانات المستخدم في Firestore
+                const userDocRef = doc(db, USER_DATA_DOC_PATH(userId));
+                await updateDoc(userDocRef, {
+                    balance: increment(task.reward),
+                    claimed_tasks: arrayUnion(taskId)
+                });
+                
+                // إضافة سجل نشاط
+                await addActivityLog({
+                    type: 'task_reward',
+                    amount: task.reward,
+                    description: `مكافأة مهمة: ${task.title}`,
+                    timestamp: serverTimestamp()
+                });
+
+                showMessage(`تهانينا! حصلت على ${task.reward.toFixed(2)} TRX.`, 'success');
+                renderTasks(); // لإعادة عرض القائمة وحالة المهمة
+                
+            } catch (e) {
+                console.error("Error claiming task:", e);
+                showMessage('حدث خطأ أثناء المطالبة بالمكافأة.', 'error');
+            }
+        }
+        
+        /** دالة منح مكافأة المحيل */
+        async function awardReferrerBonus(referrerId, newUserId) {
+            const referrerDocRef = doc(db, USER_DATA_DOC_PATH(referrerId));
+
+            try {
+                // التأكد من أن المحيل موجود
+                const referrerDoc = await getDoc(referrerDocRef);
+                if (!referrerDoc.exists()) {
+                    console.log(`Referrer ID ${referrerId} not found, skipping bonus.`);
+                    return;
+                }
+                
+                // تحديث رصيد المحيل وعدد إحالاته
+                await updateDoc(referrerDocRef, {
+                    balance: increment(REFERRAL_REWARD),
+                    referrals_count: increment(1)
+                });
+                
+                // إضافة سجل نشاط للمحيل
+                const referrerLogCol = collection(db, ACTIVITY_LOG_COLLECTION(referrerId));
+                await addDoc(referrerLogCol, {
+                    type: 'referral_bonus',
+                    amount: REFERRAL_REWARD,
+                    description: `مكافأة إحالة مستخدم جديد (ID: ${newUserId.substring(0, 5)}...)`,
+                    timestamp: serverTimestamp()
+                });
+                
+                console.log(`Referral bonus awarded to ${referrerId}.`);
+                
+            } catch (e) {
+                console.error("Error awarding referral bonus:", e);
+            }
+        }
+
+        /** دالة إضافة سجل نشاط (محلي) */
+        async function addActivityLog(logData) {
+            try {
+                const logColRef = collection(db, ACTIVITY_LOG_COLLECTION(userId));
+                await addDoc(logColRef, logData);
+            } catch (e) {
+                console.error("Error adding activity log:", e);
+            }
+        }
+
+        // ===============================================
+        // دوال السحب والإدارة (Admin)
+        // ===============================================
+        
+        /** دالة معالجة طلب السحب */
+        window.simulateWithdrawal = async function() {
+            const addressInput = document.getElementById('walletAddress');
+            const walletAddress = addressInput.value.trim();
+            const amountToWithdraw = userData.balance - WITHDRAWAL_FEE; 
+            
+            if (!walletAddress) {
+                showMessage('يرجى إدخال عنوان المحفظة أولاً.', 'error');
+                return;
+            }
+            
+            if (!TRX_ADDRESS_REGEX.test(walletAddress)) {
+                showMessage('عنوان محفظة TRX غير صالح. يجب أن يبدأ بـ T ويحتوي على 34 حرف.', 'error');
+                return;
+            }
+            
+            if (userData.balance < MINIMUM_WITHDRAWAL) {
+                showMessage(`الحد الأدنى للسحب هو ${MINIMUM_WITHDRAWAL.toFixed(2)} TRX. رصيدك الحالي غير كافٍ.`, 'error');
+                return;
+            }
+            
+            if (amountToWithdraw <= 0) {
+                 showMessage('الرصيد بعد اقتطاع الرسوم لا يكفي للسحب.', 'error');
+                 return;
+            }
+            
+            // 1. تحديث العنوان في ملف المستخدم (للحفظ للمرات القادمة)
+            const userDocRef = doc(db, USER_DATA_DOC_PATH(userId));
+            await updateDoc(userDocRef, {
+                wallet_address: walletAddress
+            });
+            
+            // 2. خصم المبلغ من رصيد المستخدم (بما في ذلك الرسوم)
+            await updateDoc(userDocRef, {
+                 balance: increment(-userData.balance) // خصم الرصيد بالكامل (سواء كان هناك رسوم أم لا)
+            });
+            
+            // 3. إرسال طلب السحب إلى لوحة المدير
+            const requestsColRef = collection(db, WITHDRAWAL_REQUESTS_COLLECTION());
+            await addDoc(requestsColRef, {
+                userId: userId,
+                amount: amountToWithdraw,
+                fee: WITHDRAWAL_FEE,
+                final_amount: amountToWithdraw,
+                address: walletAddress,
+                status: 'Pending',
+                timestamp: serverTimestamp()
+            });
+            
+            // 4. إضافة سجل نشاط
+            await addActivityLog({
+                type: 'withdrawal_request',
+                amount: -(userData.balance), 
+                description: `طلب سحب: ${amountToWithdraw.toFixed(2)} TRX (رسوم: ${WITHDRAWAL_FEE.toFixed(2)} TRX)`,
+                timestamp: serverTimestamp()
+            });
+
+            showMessage('تم إرسال طلب السحب بنجاح! سيتم مراجعته قريباً.', 'success');
+        }
+
+        /** دالة إضافة مهمة جديدة (Admin) */
+        window.addTask = async function() {
+            if (!isUserAdmin) {
+                 showMessage('غير مصرح لك بالقيام بهذه العملية.', 'error');
+                 return;
+            }
+
+            const title = document.getElementById('task-title').value.trim();
+            const reward = parseFloat(document.getElementById('task-reward').value);
+            const link = document.getElementById('task-link').value.trim();
+            
+            if (!title || isNaN(reward) || reward <= 0 || !link) {
+                showMessage('يرجى ملء جميع حقول المهمة بشكل صحيح.', 'error');
+                return;
+            }
+
+            try {
+                const tasksColRef = collection(db, TASKS_COLLECTION());
+                await addDoc(tasksColRef, {
+                    title: title,
+                    reward: reward,
+                    link: link,
+                    created_at: serverTimestamp()
+                });
+
+                showMessage('تمت إضافة المهمة بنجاح.', 'success');
+                // مسح الحقول بعد الإضافة
+                document.getElementById('task-title').value = '';
+                document.getElementById('task-reward').value = '';
+                document.getElementById('task-link').value = '';
+
+            } catch (e) {
+                console.error("Error adding task:", e);
+                showMessage('حدث خطأ أثناء إضافة المهمة.', 'error');
+            }
+        }
+        
+        /** دالة لمعالجة طلب السحب (Admin) - القبول أو الرفض */
+        window.processWithdrawal = async function(docId, status) {
+            if (!isUserAdmin) {
+                 showMessage('غير مصرح لك بالقيام بهذه العملية.', 'error');
+                 return;
+            }
+            
+            const reqDocRef = doc(db, WITHDRAWAL_REQUESTS_COLLECTION(), docId);
+            
+            try {
+                await updateDoc(reqDocRef, {
+                    status: status,
+                    processed_at: serverTimestamp(),
+                    processed_by: userId
+                });
+                
+                // في حالة الرفض، يجب إعادة المبلغ للمستخدم
+                if (status === 'Rejected') {
+                    const requestDoc = await getDoc(reqDocRef);
+                    if (!requestDoc.exists()) return;
+                    
+                    const reqData = requestDoc.data();
+                    const amountToRefund = reqData.final_amount + reqData.fee; 
+                    const userRef = doc(db, USER_DATA_DOC_PATH(reqData.userId));
+                    
+                    // 1. إعادة المبلغ كاملاً
+                    await updateDoc(userRef, {
+                        balance: increment(amountToRefund)
+                    });
+                    
+                    // 2. إضافة سجل نشاط للمستخدم
+                    const userLogCol = collection(db, ACTIVITY_LOG_COLLECTION(reqData.userId));
+                    await addDoc(userLogCol, {
+                        type: 'withdrawal_refund',
+                        amount: amountToRefund,
+                        description: `إلغاء طلب سحب #${docId.substring(0, 5)}: تم استرداد الرصيد.`,
+                        timestamp: serverTimestamp()
+                    });
+                }
+                
+                showMessage(`تم معالجة الطلب بنجاح. الحالة: ${status}`, 'success');
+            } catch (e) {
+                console.error("Error processing withdrawal request:", e);
+                showMessage('حدث خطأ أثناء معالجة الطلب.', 'error');
+            }
+        }
+
+        /** دالة لإنشاء عنصر طلب السحب (للعرض) */
+        function renderWithdrawalRequestItem(docId, req, isAdminView) {
+            const amount = req.final_amount.toFixed(2);
+            const date = req.timestamp ? new Date(req.timestamp.toDate()).toLocaleDateString('ar-EG') : 'جاري التحميل';
+            let statusColor = 'text-yellow-400';
+            let actionsHtml = '';
+            
+            if (req.status === 'Completed') {
+                statusColor = 'text-green-400';
+            } else if (req.status === 'Rejected') {
+                statusColor = 'text-red-400';
+            }
+
+            if (isAdminView && req.status === 'Pending') {
+                actionsHtml = `
+                    <div class="flex space-x-2 space-x-reverse mt-2">
+                        <button onclick="processWithdrawal('${docId}', 'Completed')" class="bg-green-600 hover:bg-green-700 text-white p-1 text-xs rounded">قبول</button>
+                        <button onclick="processWithdrawal('${docId}', 'Rejected')" class="bg-red-600 hover:bg-red-700 text-white p-1 text-xs rounded">رفض</button>
+                    </div>
+                `;
+            }
+
+            return `
+                <div class="p-4 hover:bg-gray-800 transition">
+                    <div class="flex justify-between items-start">
+                        <div class="flex flex-col">
+                            <span class="text-sm font-semibold">المبلغ: <span class="trx-accent">${amount} TRX</span></span>
+                            ${isAdminView ? `<span class="text-xs text-gray-400 mt-1">المستخدم: ${req.userId}</span>` : ''}
+                            <span class="text-xs text-gray-400 mt-1">العنوان: <span dir="ltr" class="font-mono break-all">${req.address.substring(0, 10)}...</span></span>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs ${statusColor}">${req.status}</span>
+                            <span class="block text-xs text-gray-500 mt-1">${date}</span>
+                        </div>
+                    </div>
+                    ${actionsHtml}
+                </div>
+            `;
+        }
+        
+        // ===============================================
+        // منطق المدير السري
+        // ===============================================
+
+        let clickCount = 0;
+        const adminGateTrigger = document.getElementById('admin-gate-trigger');
+        adminGateTrigger.addEventListener('click', () => {
+            clickCount++;
+            if (clickCount >= 5) {
+                document.getElementById('admin-password-container').classList.remove('hidden');
+                clickCount = 0; // إعادة الضبط بعد الفتح
+            }
+        });
+
+        window.checkAdminPassword = function() {
+            const password = document.getElementById('admin-password').value;
+            if (password === ADMIN_PASSWORD) {
+                // تفعيل وضع المدير محليًا (مؤقت حتى يتم تأكيد التحديث من Firestore)
+                isUserAdmin = true;
+                // إخفاء حقل كلمة المرور
+                document.getElementById('admin-password-container').classList.add('hidden');
+                document.getElementById('admin-password').value = '';
+                document.getElementById('withdraw-nav-text').textContent = 'المدير';
+                switchTab('admin'); 
+                showMessage('تم تفعيل لوحة المدير.', 'success');
+                
+                // تحديث حالة is_admin في Firestore
+                const userDocRef = doc(db, USER_DATA_DOC_PATH(userId));
+                updateDoc(userDocRef, { is_admin: true }).catch(e => console.error("Failed to set admin status:", e));
+
+            } else {
+                showMessage('كلمة مرور المدير غير صحيحة.', 'error');
+                document.getElementById('admin-password').value = '';
+            }
+        }
+        
+        // ===============================================
+        // نقطة بداية التطبيق (الانتظار لـ Telegram SDK)
+        // ===============================================
+
+        // 3. التحقق مما إذا كان Telegram WebApp جاهزًا قبل بدء التهيئة
+        if (window.Telegram && window.Telegram.WebApp) {
+            console.log("Telegram WebApp is available. Waiting for ready state.");
+            Telegram.WebApp.ready();
+            // استخدام وظيفة الإغلاق من Telegram إذا لزم الأمر
+            // Telegram.WebApp.MainButton.setText('إغلاق').onClick(() => Telegram.WebApp.close());
+            
+            // تهيئة التطبيق بعد جاهزية SDK
+            initializeAppAndAuth();
+        } else {
+            console.warn("Running outside Telegram environment. Some features may be limited. Starting application immediately.");
+            // إذا لم يكن التطبيق داخل تيليجرام (مثل جيت هاب بيجز)، ابدأ فوراً
+            initializeAppAndAuth();
+        }
+
+    </script>
+</body>
+</html>
+
